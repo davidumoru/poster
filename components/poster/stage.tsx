@@ -5,21 +5,25 @@ import * as React from "react";
 type StageProps = {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   label: string;
+  dragging: boolean;
 };
 
-export function Stage({ canvasRef, label }: StageProps) {
+export function Stage({ canvasRef, label, dragging }: StageProps) {
   return (
-    <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-muted/60 p-6 lg:p-10">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.55] bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] bg-size-[22px_22px]"
-      />
+    <div className="relative flex min-h-0 flex-1 items-center justify-center px-6 pb-16 md:px-12">
       <canvas
         ref={canvasRef}
         aria-label={label}
         role="img"
-        className="relative max-h-full max-w-full shadow-[0_24px_70px_-24px_rgb(0_0_0/0.45)] ring-1 ring-black/5"
+        className="max-h-[calc(100dvh-9rem)] max-w-full rounded-[10px] outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
       />
+      <div
+        aria-hidden
+        data-active={dragging ? "" : undefined}
+        className="pointer-events-none absolute inset-3 flex scale-[0.99] items-center justify-center rounded-lg border-2 border-dashed border-foreground/25 bg-background/75 font-medium opacity-0 backdrop-blur-sm transition-[opacity,scale] duration-150 ease-out data-active:scale-100 data-active:opacity-100 motion-reduce:transition-none"
+      >
+        Drop to use its colours
+      </div>
     </div>
   );
 }

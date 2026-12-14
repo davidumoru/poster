@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  CheckIcon,
   DownloadSimpleIcon,
   PauseIcon,
   PlayIcon,
@@ -11,10 +12,7 @@ import {
 import { Controls } from "@/components/poster/controls";
 import { Stage } from "@/components/poster/stage";
 import { useSheetRenderer } from "@/components/poster/use-sheet-renderer";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Tooltip,
@@ -47,6 +45,31 @@ function pick<T>(items: readonly T[]) {
   return items[Math.floor(Math.random() * items.length)];
 }
 
+const subscribe = () => () => {};
+
+function useIsMac() {
+  return React.useSyncExternalStore(
+    subscribe,
+    () => /Mac|iPhone|iPad/.test(navigator.platform),
+    () => true,
+  );
+}
+
+function Swap({ on, a, b }: { on: boolean; a: React.ReactNode; b: React.ReactNode }) {
+  const layer =
+    "col-start-1 row-start-1 flex transition-[opacity,scale,filter] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none data-off:scale-25 data-off:opacity-0 data-off:blur-[4px]";
+  return (
+    <span data-icon="inline-start" className="grid">
+      <span data-off={on ? "" : undefined} className={layer}>
+        {a}
+      </span>
+      <span data-off={on ? undefined : ""} className={layer}>
+        {b}
+      </span>
+    </span>
+  );
+}
+
 function keepsPalette(spec: PosterSpec) {
   return Boolean(spec.sourceName) && spec.palette.name === spec.sourceName;
 }
@@ -57,6 +80,9 @@ export function Studio() {
   const [sourceUrl, setSourceUrl] = React.useState<string | null>(null);
   const [animated, setAnimated] = React.useState(false);
   const [exporting, setExporting] = React.useState(false);
+  const [saved, setSaved] = React.useState(false);
+  const [dragging, setDragging] = React.useState(false);
+  const isMac = useIsMac();
 
   const { canvasRef, timeRef } = useSheetRenderer({
     spec,
@@ -176,101 +202,169 @@ export function Studio() {
       link.download = fileNameFor(spec);
       link.click();
       URL.revokeObjectURL(url);
+      setSaved(true);
     } finally {
       setExporting(false);
     }
   }, [spec, source, timeRef]);
 
+  React.useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 1600);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (!exporting) void download();
+      }
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea")) return;
+      const file = [...(event.clipboardData?.files ?? [])].find((item) =>
+        item.type.startsWith("image/"),
+      );
+      if (file) loadFile(file);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("paste", onPaste);
+    };
+  }, [download, exporting, loadFile]);
+
+  const hasImage = (event: React.DragEvent) =>
+    [...event.dataTransfer.items].some(
+      (item) => item.kind === "file" && item.type.startsWith("image/"),
+    );
+
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center gap-4 border-b px-5 py-3">
-        <span className="text-base font-medium tracking-tight">Poster</span>
-
-        <Badge
-          variant="secondary"
-          className="ml-auto hidden font-mono tabular-nums md:inline-flex"
-        >
-          {variantLabel} · {sheet.width}×{sheet.height} · {spec.seed}
-        </Badge>
-
-        <Separator
-          orientation="vertical"
-          // Needs the data-vertical prefix or twMerge keeps the base self-stretch.
-          className="hidden h-6 data-vertical:self-center md:block"
-        />
-
-        <div className="ml-auto flex items-center gap-1.5 md:ml-0">
+    <div className="flex min-h-dvh flex-col gap-2 bg-muted p-2 lg:h-dvh lg:flex-row">
+      <main
+        className="relative flex min-h-[70dvh] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background lg:min-h-0"
+        onDragOver={(event) => {
+          if (!hasImage(event)) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          const file = [...event.dataTransfer.files].find((item) =>
+            item.type.startsWith("image/"),
+          );
+          if (file) loadFile(file);
+        }}
+      >
+        <header className="flex h-12 shrink-0 items-center gap-3 px-4">
+          <h1 className="font-semibold tracking-tight">Poster</h1>
           <Tooltip>
             <TooltipTrigger
               render={
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="-ml-2"
+                  className="-mr-2 ml-auto"
                   aria-label={animated ? "Pause motion" : "Play motion"}
                   onClick={() => setAnimated((value) => !value)}
                 />
               }
             >
-              {animated ? <PauseIcon /> : <PlayIcon />}
+              <Swap on={animated} a={<PlayIcon />} b={<PauseIcon />} />
             </TooltipTrigger>
             <TooltipContent>
               {animated ? "Pause motion" : "Play motion"}
             </TooltipContent>
           </Tooltip>
+        </header>
 
-          <Button variant="outline" size="sm" onClick={shuffleAll}>
-            <SparkleIcon data-icon="inline-start" />
-            <span className="sr-only sm:not-sr-only">Shuffle</span>
-          </Button>
-
-          <Button size="sm" onClick={download} disabled={exporting}>
-            {exporting ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <DownloadSimpleIcon data-icon="inline-start" />
-            )}
-            <span className="sr-only sm:not-sr-only">Export</span>
-          </Button>
-        </div>
-      </header>
-
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <Stage
           canvasRef={canvasRef}
           label={`${variantLabel} sheet, seed ${spec.seed}`}
+          dragging={dragging}
         />
 
-        <aside className="flex h-[52dvh] w-full shrink-0 flex-col border-t lg:h-auto lg:w-90 lg:border-t-0 lg:border-l">
-          <ScrollArea className="min-h-0 flex-1">
-            <Controls
-              spec={spec}
-              sourceUrl={sourceUrl}
-              onFamily={applyFamily}
-              onFieldVariant={applyFieldVariant}
-              onCoverVariant={(coverVariant: CoverVariant) =>
-                patch({ coverVariant })
-              }
-              onPosterVariant={(posterVariant: PosterVariant) =>
-                patch({ posterVariant })
-              }
-              onNumber={(key, value) => patch({ [key]: value })}
-              onPalette={(palette: Palette) => patch({ palette })}
-              onSeed={(seed) => patch({ seed })}
-              onShuffleSeed={() => patch({ seed: randomSeed() })}
-              onFile={loadFile}
-              onClearSource={clearSource}
-              onExtractFromSource={extractFromSource}
+        <dl className="pointer-events-none absolute bottom-3 left-3 flex h-8 items-center gap-2.5 rounded-lg border bg-background px-2.5 font-mono text-xs shadow-xs">
+          {[
+            ["Layout", variantLabel],
+            ["Size", `${sheet.width} × ${sheet.height}`],
+            ["Seed", `#${spec.seed}`],
+          ].map(([name, value], index) => (
+            <React.Fragment key={name}>
+              {index > 0 && <span aria-hidden className="h-4 w-px bg-border" />}
+              <div className="flex">
+                <dt className="sr-only">{name}</dt>
+                <dd className="tabular-nums">{value}</dd>
+              </div>
+            </React.Fragment>
+          ))}
+        </dl>
+      </main>
+
+      <aside className="flex w-full shrink-0 flex-col lg:w-90">
+        <div className="flex flex-1 flex-col lg:min-h-0 lg:overflow-y-auto">
+          <Controls
+            spec={spec}
+            sourceUrl={sourceUrl}
+            onFamily={applyFamily}
+            onFieldVariant={applyFieldVariant}
+            onCoverVariant={(coverVariant: CoverVariant) =>
+              patch({ coverVariant })
+            }
+            onPosterVariant={(posterVariant: PosterVariant) =>
+              patch({ posterVariant })
+            }
+            onNumber={(key, value) => patch({ [key]: value })}
+            onPalette={(palette: Palette) => patch({ palette })}
+            onSeed={(seed) => patch({ seed })}
+            onShuffleSeed={() => patch({ seed: randomSeed() })}
+            onFile={loadFile}
+            onClearSource={clearSource}
+            onExtractFromSource={extractFromSource}
               onCopy={(key: keyof Copy, value: string) =>
                 setSpec((current) => ({
                   ...current,
                   copy: { ...current.copy, [key]: value },
                 }))
               }
-            />
-          </ScrollArea>
-        </aside>
-      </div>
+          />
+        </div>
+        <div className="sticky bottom-0 flex gap-2 border-t bg-muted px-5 pt-4 pb-3">
+          <Button variant="outline" className="flex-1" onClick={shuffleAll}>
+            <SparkleIcon data-icon="inline-start" />
+            Shuffle
+          </Button>
+          <Button
+            className="flex-1"
+            onClick={download}
+            disabled={exporting}
+            aria-keyshortcuts={isMac ? "Meta+S" : "Control+S"}
+          >
+            {exporting ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Swap on={saved} a={<DownloadSimpleIcon />} b={<CheckIcon weight="bold" />} />
+            )}
+            {saved ? "Saved" : "Export"}
+            <kbd
+              aria-hidden
+              className="ml-0.5 rounded-[4px] bg-current/15 px-1 py-px font-sans text-[11px] tabular-nums opacity-80"
+            >
+              {isMac ? "⌘S" : "Ctrl S"}
+            </kbd>
+          </Button>
+          <span role="status" className="sr-only">
+            {saved ? "Poster saved" : ""}
+          </span>
+        </div>
+      </aside>
     </div>
   );
 }
