@@ -9,7 +9,7 @@ import {
 } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldTitle } from "@/components/ui/field";
+import { Field, FieldTitle } from "@/components/ui/field";
 import {
   InputGroup,
   InputGroupAddon,
@@ -111,7 +111,7 @@ export function PaletteControls({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="flex flex-1 items-center gap-2.5 rounded-md px-3 py-2.5 text-left hover:bg-muted/60"
+            className="flex flex-1 items-center gap-2.5 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-muted/60"
           >
             <ItemMedia variant="image">
               {sourceUrl ? (
@@ -123,14 +123,14 @@ export function PaletteControls({
             </ItemMedia>
             <ItemContent>
               <ItemTitle className="truncate">
-                {spec.sourceName || "Choose an image"}
+                {spec.sourceName || "Add an image"}
               </ItemTitle>
               <ItemDescription>
                 {!sourceUrl
-                  ? "Its dominant colours become the palette."
+                  ? "Its colours become the palette"
                   : paletteFromSource
-                    ? "Palette taken from this image."
-                    : "Used as artwork. Palette is set above."}
+                    ? "Palette from this image"
+                    : "Artwork only"}
               </ItemDescription>
             </ItemContent>
           </button>
@@ -173,14 +173,11 @@ export function PaletteControls({
                   ],
                 })
               }
-              className="h-7 flex-1 rounded-[3px] border border-border/60 transition-transform hover:-translate-y-0.5"
+              className="h-7 flex-1 rounded-[3px] border border-border/60 transition-[translate,scale] duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 active:scale-[0.92] motion-reduce:transition-none"
               style={{ background: color }}
             />
           ))}
         </div>
-        <FieldDescription>
-          Click a swatch to promote it to the front of the ramp.
-        </FieldDescription>
       </Field>
 
       <Field className="gap-2.5">
@@ -205,9 +202,6 @@ export function PaletteControls({
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
-        <FieldDescription>
-          The seed fixes every layout decision on the sheet.
-        </FieldDescription>
       </Field>
     </div>
   );

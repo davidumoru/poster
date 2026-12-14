@@ -55,9 +55,6 @@ export function Controls(props: ControlsProps) {
           options={FAMILIES}
           onChange={props.onFamily}
         />
-        <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
-          {FAMILIES.find((family) => family.id === spec.family)?.detail}
-        </p>
         {isCover ? (
           <OptionGrid
             label="Layout"

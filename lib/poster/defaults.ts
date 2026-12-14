@@ -7,13 +7,9 @@ import type {
   PosterVariant,
 } from "@/lib/poster/types";
 
-export const FAMILIES: { id: Family; label: string; detail: string }[] = [
-  {
-    id: "cover",
-    label: "Cover",
-    detail: "Procedural field, editorial caption",
-  },
-  { id: "poster", label: "Poster", detail: "Modular colour grid, Swiss type" },
+export const FAMILIES: { id: Family; label: string }[] = [
+  { id: "cover", label: "Cover" },
+  { id: "poster", label: "Poster" },
 ];
 
 export const FIELD_VARIANTS: { id: FieldVariant; label: string }[] = [
